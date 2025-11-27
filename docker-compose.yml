@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # --- API Gateway ---
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "80:80"
+    depends_on:
+      - user-service
+      - book-service
+      - order-service
+      - reporting-service
+    networks:
+      - micro-network
+
+  # --- Microserviços (H2 roda DENTRO de cada um deles) ---
+
+  user-service:
+    build: ./user-service
+    restart: always
+    environment:
+      # Configuração H2
+      - SPRING_DATASOURCE_URL=jdbc:h2:mem:usersdb
+      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver
+      - SPRING_DATASOURCE_USERNAME=sa
+      - SPRING_DATASOURCE_PASSWORD=password
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.H2Dialect
+      # Opcional: Ativar console se precisar debugar
+      - SPRING_H2_CONSOLE_ENABLED=true
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - micro-network
+
+  book-service:
+    build: book-service
+    restart: always
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:h2:mem:booksdb
+      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver
+      - SPRING_DATASOURCE_USERNAME=sa
+      - SPRING_DATASOURCE_PASSWORD=password
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.H2Dialect
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - micro-network
+
+  order-service:
+    build: ./order-service
+    restart: always
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:h2:mem:ordersdb
+      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver
+      - SPRING_DATASOURCE_USERNAME=sa
+      - SPRING_DATASOURCE_PASSWORD=password
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.H2Dialect
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - micro-network
+
+  reporting-service:
+    build: ./reporting-service
+    restart: always
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:h2:mem:reportingdb
+      - SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver
+      - SPRING_DATASOURCE_USERNAME=sa
+      - SPRING_DATASOURCE_PASSWORD=password
+      - SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.H2Dialect
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - micro-network
+
+  # --- Infraestrutura Compartilhada ---
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - micro-network
+
+networks:
+  micro-network:
+    name: micro-network
